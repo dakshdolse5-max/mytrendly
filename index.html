@@ -9553,7 +9553,7 @@ function initSupabase() {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
-        storage: safeLocal,
+        storage: safeSession /* each tab keeps its own admin login */,
         lock: async (name, acquireTimeout, fn) => await fn(),
       },
       global: { fetch: safeFetch },
@@ -9562,6 +9562,8 @@ function initSupabase() {
     console.error('Supabase failed to initialise:', e);
   }
 }
+/* forget the old login that all tabs used to share */
+safeLocal.removeItem('sb-' + SUPABASE_URL.split('//')[1].split('.')[0] + '-auth-token');
 // The CDN script is async (does not block first paint); the client is created as soon as it arrives.
 initSupabase();
 if (!_supabase) {
@@ -17463,14 +17465,32 @@ body.mt-cc-open .scroll-top{bottom:110px}
 })();
 
 /* Share the current page: native share sheet on phones, copy link on desktop */
+/* Share goes out with the MyTrendly logo and tag line */
+var MT_TAGLINE = 'Your shortcut to smarter shopping in India. Best deals, coupons and trending products from Amazon, Flipkart, Myntra, Meesho, Croma and 150+ brands.';
+var mtShareLogo = null;
+/* loaded early: the share sheet must open straight from the tap */
+if (navigator.canShare && window.File) {
+  fetch('/og-image.png').then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
+    if (b && /^image\//.test(b.type)) mtShareLogo = new File([b], 'mytrendly.png', { type: b.type });
+  }).catch(function () {});
+}
 function mtShare() {
   var url = location.href, title = document.title;
+  /* Vercel preview links ask for a login, so always share the public domain */
+  if (/\.vercel\.app$/i.test(location.hostname)) url = 'https://www.mytrendly.store' + location.pathname + location.search + location.hash;
+  var message = title + '\n' + MT_TAGLINE;
   if (navigator.share) {
-    navigator.share({ title: title, url: url }).catch(function () {});
+    var data = { title: title, text: message, url: url };
+    if (mtShareLogo && navigator.canShare && navigator.canShare({ files: [mtShareLogo] })) {
+      /* many apps drop "url" when a picture is attached, so the link goes in the text */
+      data = { files: [mtShareLogo], title: title, text: message + '\n' + url };
+    }
+    navigator.share(data).catch(function () {});
     return;
   }
+  var full = message + '\n' + url;
   try {
-    navigator.clipboard.writeText(url).then(function () { showToast('Link copied', 'success'); }, function () { showToast(url, 'info'); });
+    navigator.clipboard.writeText(full).then(function () { showToast('Link copied', 'success'); }, function () { showToast(url, 'info'); });
   } catch (e) {
     showToast(url, 'info');
   }
@@ -18007,32 +18027,19 @@ document.querySelectorAll('.mt-fs-icons svg').forEach(function (el) {
   el.style.setProperty('--r', (Math.random() < 0.5 ? -a : a).toFixed(0) + 'deg');
 });
 </script>
-<style id="mt-stack-style">
-/* hero stays in place while the next sections slide up over it */
-@media (prefers-reduced-motion:no-preference){
-  html,html body{overflow-x:clip!important}
-  html body[style*="hidden"]{overflow:hidden!important}
-  #mtcHero.mt-pin{position:sticky;z-index:0}
-  #mtSheet{position:relative;z-index:2;background:#e9e8f4;border-radius:32px 32px 0 0;box-shadow:0 -18px 40px rgba(40,30,90,.18)}
-}
-</style>
 <script id="mt-stack">
 (function () {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  
   var hero = document.getElementById('mtcHero');
   if (hero) {
     var sheet = document.createElement('div');
     sheet.id = 'mtSheet';
     while (hero.nextSibling) sheet.appendChild(hero.nextSibling);
     hero.parentNode.appendChild(sheet);
-    hero.classList.add('mt-pin');
-    var pin = function () { hero.style.top = Math.min(0, innerHeight - hero.offsetHeight) + 'px'; };
-    pin();
-    addEventListener('resize', pin);
-    if (window.ResizeObserver) new ResizeObserver(pin).observe(hero);
   }
   /* cards rise into view one after another */
   if (!window.IntersectionObserver || !Element.prototype.animate) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var SEL = '.product-card,.trending-card,.coupon-card-v2,.category-card,.highlight-card,.review-card';
   var io = new IntersectionObserver(function (list) {
     var n = 0;
@@ -18056,52 +18063,6 @@ document.querySelectorAll('.mt-fs-icons svg').forEach(function (el) {
       });
     });
   }).observe(document.getElementById('mainContent'), { childList: true, subtree: true });
-})();
-</script>
-<style id="mt-hero-rise-style">
-#mtcOrbit .item .float,#mtcOrbit .item .shade{transition:opacity .5s ease-out,translate .6s cubic-bezier(.2,.8,.2,1)}
-#mtcOrbit .item.mt-wait{pointer-events:none}
-#mtcOrbit .item.mt-wait .shade{visibility:hidden}
-#mtcOrbit .item.mt-wait .float,#mtcOrbit .item.mt-wait .shade,#mtcOrbit .item.mt-wait .tag{opacity:0;translate:0 90px}
-@media (prefers-reduced-motion:no-preference){#mtSheet{margin-top:460px}}
-</style>
-<script id="mt-hero-rise">
-/* hero product cards rise one by one as the page scrolls */
-(function () {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var STEP = 75, queued = false;
-  function update() {
-    queued = false;
-    var count = 1 + Math.floor(Math.max(0, scrollY) / STEP);
-    document.querySelectorAll('#mtcOrbit .item').forEach(function (el, i) {
-      el.classList.toggle('mt-wait', i >= count);
-    });
-  }
-  addEventListener('scroll', function () {
-    if (!queued) { queued = true; requestAnimationFrame(update); }
-  }, { passive: true });
-  update();
-})();
-</script>
-<style id="mt-banner-under-style">
-/* banner stays in place while the hero slides up over it */
-@media (prefers-reduced-motion:no-preference){
-  #fsBanner.mt-under{position:sticky;z-index:0}
-  #mtcHero.mt-pin{z-index:1;min-height:calc(100vh - 42px);box-sizing:border-box;background-color:#e9e8f4;border-radius:32px 32px 0 0;box-shadow:0 -18px 40px rgba(20,10,70,.28)}
-}
-</style>
-<script id="mt-banner-under">
-(function () {
-  var b = document.getElementById('fsBanner');
-  if (!b || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  function pin() {
-    b.classList.remove('mt-under');
-    var top = Math.max(0, b.getBoundingClientRect().top + scrollY);
-    b.style.top = top + 'px';
-    b.classList.add('mt-under');
-  }
-  pin();
-  addEventListener('resize', pin);
 })();
 </script>
 <style id="mt-top10-box">
@@ -18305,5 +18266,37 @@ document.querySelectorAll('.mt-fs-icons svg').forEach(function (el) {
   set(false);
 })();
 </script>
+<script id="mt-ban-watch">
+/* if the super admin bans the AI agent, its open admin panel is logged out */
+(function () {
+  var busy = false;
+  async function check() {
+    if (busy || !_supabase || !adminLoggedIn) return;
+    busy = true;
+    try {
+      var r = await _supabase.rpc('mt_my_role');
+      if (!r.error && r.data === 'bot_banned') {
+        await adminLogout();
+        showToast('AI agent access is banned by the super admin', 'error');
+      }
+    } finally { busy = false; }
+  }
+  setInterval(check, 5000);
+  document.addEventListener('visibilitychange', check);
+})();
+</script>
+<style id="mt-article-fit">
+/* same article width in normal and Read mode, on every screen */
+#trendingDetailOverlay{--mt-col:clamp(810px,70vw,1040px)}
+#trendingDetailOverlay .trending-detail-body{max-width:calc(var(--mt-col) + 110px)!important}
+#trendingDetailOverlay.mt-read .trending-detail-body{max-width:calc(var(--mt-col) + 32px)!important}
+#trendingDetailOverlay .trending-detail-content :is(p,li),
+#trendingDetailOverlay.mt-read .trending-detail-content :is(p,li){font-size:clamp(16px,15px + .25vw,18px)!important}
+#trendingDetailOverlay .trending-detail-content table{width:100%}
+#trendingDetailOverlay .trending-detail-content :is(th,td){line-height:1.55}
+@media (max-width:600px){
+  #trendingDetailOverlay .trending-detail-content :is(th,td){font-size:12px;padding:7px 5px;min-width:0;overflow-wrap:break-word}
+}
+</style>
 </body>
 </html>
