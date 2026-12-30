@@ -18098,7 +18098,7 @@ document.querySelectorAll('.mt-fs-icons svg').forEach(function (el) {
     b.className = 'mt-top10-arrow ' + a[0];
     b.textContent = a[2];
     b.setAttribute('aria-label', a[3] + ' products');
-    b.onclick = function () { var k = matchMedia('(max-width:1100px),(hover:none) and (max-width:1400px)').matches ? row.clientWidth - 8 : row.clientWidth * 0.8;
+    b.onclick = function () { var k = matchMedia('(max-width:1100px),(hover:none) and (max-width:1400px)').matches ? row.clientWidth + 8 : row.clientWidth * 0.8;
       row.scrollBy({ left: a[1] * k, behavior: 'smooth' }); };
     box.appendChild(b);
   });
@@ -18341,6 +18341,37 @@ document.querySelectorAll('.mt-fs-icons svg').forEach(function (el) {
   #top10Section .price-range{font-size:12px}
   #top10Section .btn-buy{font-size:10px;padding:7px 2px;min-height:34px;white-space:nowrap}
   #top10Section .mt-rank{top:8px;left:8px;font-size:10px;padding:2px 7px}
+}
+</style>
+<style id="mt-float-full">
+/* phone and tablet: the fixed search bar uses the full screen width */
+@media (max-width:1100px),(hover:none) and (max-width:1400px){
+  .mtc.mt-float-search{left:0!important;right:0!important;top:0!important;width:100%!important;max-width:none!important;transform:none!important;box-sizing:border-box;
+    padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left))!important;
+    background:rgba(233,232,244,.97)!important;box-shadow:0 4px 14px rgba(30,20,90,.14)}
+  .mtc.mt-float-search .search{width:100%!important;max-width:none!important;height:46px!important;box-sizing:border-box;padding-right:5px!important}
+  .mtc.mt-float-search .search>*{flex-shrink:0}
+  .mtc.mt-float-search .search input#searchInput{flex:1 1 0!important;width:0!important;min-width:0}
+  .mtc.mt-float-search .search input#searchInput{height:42px!important;font-size:16px}
+  .mtc.mt-float-search .mtc-sbtn,.mtc.mt-float-search .search-tool-btn{width:36px!important;height:36px!important;flex:0 0 36px}
+}
+</style>
+<style id="mt-app-grid">
+/* phone and tablet: every block lines up on the same side gap, like a shopping app */
+@media (max-width:1100px),(hover:none) and (max-width:1400px){
+  #top10Section{padding:14px 0}
+  #top10Section .container{width:calc(100% - 28px);margin-left:auto;margin-right:auto;border-radius:18px;padding-top:14px!important;padding-bottom:12px!important}
+  #top10Section h2{padding:0 12px;margin-bottom:12px}
+  /* margin, not padding: the previous card cannot peek in at the edge */
+  #top10Section .mt-top10-grid{margin:0 8px;padding:0 0 4px;scroll-padding:0}
+  #top10Section .product-card{box-shadow:none}
+}
+</style>
+<style id="mt-search-open-fit">
+/* while typing on a phone the fixed box must stay inside the screen */
+@media (max-width:1100px),(hover:none) and (max-width:1400px){
+  html.mt-sopen .mtc.mt-float-search .search,
+  html.mt-sopen #mtcHero .mtc-sw .search{left:8px!important;right:8px!important;width:auto!important;max-width:none!important;box-sizing:border-box}
 }
 </style>
 </body>
